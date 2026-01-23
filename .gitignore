@@ -1,0 +1,21 @@
+# PowerShell artifacts
+*.psd1.bak
+*.psm1.bak
+
+# Test results
+testResults.xml
+coverage.xml
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Credentials (extra safety)
+*credentials*
+*secrets*
+*.key

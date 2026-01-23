@@ -1,0 +1,86 @@
+name: Create Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run Pester Tests
+        shell: pwsh
+        run: |
+          Install-Module -Name Pester -Force -SkipPublisherCheck -MinimumVersion 5.0.0
+          Invoke-Pester -Path ./PSFloRecruit/Tests/PSFloRecruit.Tests.ps1 -CI
+
+  release:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Get Module Version
+        id: version
+        shell: pwsh
+        run: |
+          $manifest = Import-PowerShellDataFile -Path ./PSFloRecruit/PSFloRecruit.psd1
+          $version = $manifest.ModuleVersion
+          echo "MODULE_VERSION=$version" >> $env:GITHUB_OUTPUT
+          echo "Module version: $version"
+
+      - name: Check if Release Exists
+        id: check_release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.version.outputs.MODULE_VERSION }}"
+          $tag = "v$version"
+
+          $ErrorActionPreference = 'SilentlyContinue'
+          $result = gh release view $tag 2>&1
+
+          if ($LASTEXITCODE -eq 0) {
+            $exists = 'true'
+          } else {
+            $exists = 'false'
+          }
+
+          echo "RELEASE_EXISTS=$exists" >> $env:GITHUB_OUTPUT
+          echo "Release $tag exists: $exists"
+
+          # Ensure exit code is 0
+          exit 0
+
+      - name: Create Release
+        if: steps.check_release.outputs.RELEASE_EXISTS == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.version.outputs.MODULE_VERSION }}"
+          $tag = "v$version"
+
+          # Get release notes from manifest
+          $manifest = Import-PowerShellDataFile -Path ./PSFloRecruit/PSFloRecruit.psd1
+          $releaseNotes = $manifest.PrivateData.PSData.ReleaseNotes
+
+          # Create release
+          gh release create $tag `
+            --title "Release $version" `
+            --notes "$releaseNotes" `
+            --latest
+
+          echo "Created release $tag"
+
+      - name: Skip Release Creation
+        if: steps.check_release.outputs.RELEASE_EXISTS == 'true'
+        run: |
+          echo "Release v${{ steps.version.outputs.MODULE_VERSION }} already exists. Skipping creation."
