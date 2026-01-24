@@ -26,7 +26,7 @@ Install-Module -Name PSFloRecruit
 ### From Source
 
 ```powershell
-git clone https://github.com/yourusername/psflorecruit.git
+git clone https://github.com/JosephMcEvoy/psflorecruit.git
 Import-Module ./psflorecruit/PSFloRecruit
 ```
 
@@ -210,6 +210,6 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ## Support
 
-For issues and feature requests, please use the [GitHub issue tracker](https://github.com/yourusername/psflorecruit/issues).
+For issues and feature requests, please use the [GitHub issue tracker](https://github.com/JosephMcEvoy/psflorecruit/issues).
 
 For FloRecruit API questions, contact FloRecruit support.
