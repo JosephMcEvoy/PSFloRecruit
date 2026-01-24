@@ -26,6 +26,9 @@
     VariablesToExport = @()
     AliasesToExport = @()
 
+    # Help system
+    HelpInfoURI = 'https://github.com/yourusername/psflorecruit/help'
+
     # PSGallery metadata
     PrivateData = @{
         PSData = @{
