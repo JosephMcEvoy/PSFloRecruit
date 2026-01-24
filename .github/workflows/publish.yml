@@ -43,6 +43,6 @@ jobs:
       - name: Publish to PowerShell Gallery
         shell: pwsh
         env:
-          NUGET_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+          NUGETAPIKEY: ${{ secrets.PSGALLERY_API_KEY }}
         run: |
-          Publish-Module -Path ./PSFloRecruit -NuGetApiKey $env:NUGET_API_KEY -Verbose -Force
+          Publish-Module -Path ./PSFloRecruit -NuGetApiKey $env:NUGETAPIKEY -Verbose -Force
