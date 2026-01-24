@@ -21,6 +21,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     needs: test
+    outputs:
+      release_created: ${{ steps.check_release.outputs.RELEASE_CREATED }}
+      version: ${{ steps.version.outputs.MODULE_VERSION }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -39,7 +42,7 @@ jobs:
         id: check_release
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           $version = "${{ steps.version.outputs.MODULE_VERSION }}"
           $tag = "v$version"
@@ -48,22 +51,21 @@ jobs:
           $result = gh release view $tag 2>&1
 
           if ($LASTEXITCODE -eq 0) {
-            $exists = 'true'
+            echo "RELEASE_CREATED=false" >> $env:GITHUB_OUTPUT
+            echo "Release $tag already exists"
           } else {
-            $exists = 'false'
+            echo "RELEASE_CREATED=true" >> $env:GITHUB_OUTPUT
+            echo "Release $tag does not exist, will create"
           }
-
-          echo "RELEASE_EXISTS=$exists" >> $env:GITHUB_OUTPUT
-          echo "Release $tag exists: $exists"
 
           # Ensure exit code is 0
           exit 0
 
       - name: Create Release
-        if: steps.check_release.outputs.RELEASE_EXISTS == 'false'
+        if: steps.check_release.outputs.RELEASE_CREATED == 'true'
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           $version = "${{ steps.version.outputs.MODULE_VERSION }}"
           $tag = "v$version"
@@ -81,6 +83,26 @@ jobs:
           echo "Created release $tag"
 
       - name: Skip Release Creation
-        if: steps.check_release.outputs.RELEASE_EXISTS == 'true'
+        if: steps.check_release.outputs.RELEASE_CREATED == 'false'
         run: |
           echo "Release v${{ steps.version.outputs.MODULE_VERSION }} already exists. Skipping creation."
+
+  publish:
+    name: Publish to PowerShell Gallery
+    runs-on: ubuntu-latest
+    needs: release
+    if: needs.release.outputs.release_created == 'true'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Publish to PowerShell Gallery
+        shell: pwsh
+        env:
+          NUGETAPIKEY: ${{ secrets.NUGETAPIKEY }}
+        run: |
+          Publish-Module -Path ./PSFloRecruit -NuGetApiKey $env:NUGETAPIKEY -Verbose -Force
+
+      - name: Publish Success
+        run: |
+          echo "Published version ${{ needs.release.outputs.version }} to PowerShell Gallery"
