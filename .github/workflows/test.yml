@@ -2,28 +2,89 @@ name: Tests
 
 on:
   pull_request:
-    branches: [main, master]
+    branches: [main, master, dev]
   push:
-    branches: [main, master]
+    branches: [main, master, dev]
   workflow_dispatch:
 
 jobs:
+  validate:
+    name: Validate Module
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Validate module manifest
+        shell: pwsh
+        run: |
+          $manifestPath = './PSFloRecruit/PSFloRecruit.psd1'
+          Write-Host "Validating module manifest: $manifestPath"
+
+          $manifest = Test-ModuleManifest -Path $manifestPath -ErrorAction Stop
+
+          Write-Host "✓ Module manifest is valid"
+          Write-Host "  Module Name: $($manifest.Name)"
+          Write-Host "  Version: $($manifest.Version)"
+          Write-Host "  Author: $($manifest.Author)"
+          Write-Host "  PowerShell Version: $($manifest.PowerShellVersion)"
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+
+      - name: Run PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $results = Invoke-ScriptAnalyzer -Path './PSFloRecruit' -Recurse -Settings PSGallery
+
+          if ($results) {
+            $results | Format-Table -AutoSize
+
+            $errors = $results | Where-Object Severity -eq 'Error'
+            $warnings = $results | Where-Object Severity -eq 'Warning'
+
+            Write-Host "`nSummary:"
+            Write-Host "  Errors: $($errors.Count)"
+            Write-Host "  Warnings: $($warnings.Count)"
+
+            if ($errors) {
+              Write-Error "PSScriptAnalyzer found $($errors.Count) error(s)"
+              exit 1
+            }
+          } else {
+            Write-Host "✓ No PSScriptAnalyzer issues found"
+          }
+
   test:
     name: Pester Tests
+    needs: validate
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            artifact-name: Linux
+          - os: windows-latest
+            artifact-name: Windows
+          - os: macos-latest
+            artifact-name: macOS
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Run Pester Tests
+      - name: Install Pester
         shell: pwsh
         run: |
           Install-Module -Name Pester -Force -SkipPublisherCheck -MinimumVersion 5.0.0
+
+      - name: Run Pester Tests
+        shell: pwsh
+        run: |
           Import-Module Pester
 
           $config = New-PesterConfiguration
@@ -31,22 +92,70 @@ jobs:
           $config.Run.Exit = $true
           $config.TestResult.Enabled = $true
           $config.TestResult.OutputPath = 'testResults.xml'
+          $config.TestResult.OutputFormat = 'NUnitXml'
           $config.CodeCoverage.Enabled = $true
-          $config.CodeCoverage.Path = './PSFloRecruit'
+          $config.CodeCoverage.Path = './PSFloRecruit/**/*.ps1'
+          $config.CodeCoverage.OutputPath = 'coverage.xml'
+          $config.CodeCoverage.OutputFormat = 'JaCoCo'
           $config.Output.Verbosity = 'Detailed'
 
-          Invoke-Pester -Configuration $config
+          $result = Invoke-Pester -Configuration $config
+
+          Write-Host "`nTest Summary:"
+          Write-Host "  Total: $($result.TotalCount)"
+          Write-Host "  Passed: $($result.PassedCount)"
+          Write-Host "  Failed: $($result.FailedCount)"
+          Write-Host "  Skipped: $($result.SkippedCount)"
+
+          if ($result.FailedCount -gt 0) {
+            exit 1
+          }
 
       - name: Upload test results
         uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: test-results-${{ matrix.os }}
+          name: test-results-${{ matrix.artifact-name }}
           path: testResults.xml
 
       - name: Upload code coverage
         uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: coverage-${{ matrix.os }}
+          name: coverage-${{ matrix.artifact-name }}
           path: coverage.xml
+
+  summary:
+    name: Test Summary
+    needs: test
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Download all test results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-*
+          path: test-results
+
+      - name: Generate test summary
+        shell: pwsh
+        run: |
+          Write-Host "# Test Results Summary" >> $env:GITHUB_STEP_SUMMARY
+          Write-Host "" >> $env:GITHUB_STEP_SUMMARY
+
+          $testFiles = Get-ChildItem -Path test-results -Filter testResults.xml -Recurse
+
+          foreach ($file in $testFiles) {
+            $platform = $file.Directory.Parent.Name -replace 'test-results-', ''
+            Write-Host "## $platform" >> $env:GITHUB_STEP_SUMMARY
+
+            [xml]$xml = Get-Content $file.FullName
+            $total = $xml.'test-results'.total
+            $failures = $xml.'test-results'.failures
+            $passed = [int]$total - [int]$failures
+
+            Write-Host "- Total: $total" >> $env:GITHUB_STEP_SUMMARY
+            Write-Host "- Passed: $passed ✓" >> $env:GITHUB_STEP_SUMMARY
+            Write-Host "- Failed: $failures" >> $env:GITHUB_STEP_SUMMARY
+            Write-Host "" >> $env:GITHUB_STEP_SUMMARY
+          }

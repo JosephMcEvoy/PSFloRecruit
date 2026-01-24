@@ -1,5 +1,9 @@
 # PSFloRecruit
 
+[![Tests](https://github.com/JosephMcEvoy/PSFloRecruit/actions/workflows/test.yml/badge.svg)](https://github.com/JosephMcEvoy/PSFloRecruit/actions/workflows/test.yml)
+[![PowerShell Gallery](https://img.shields.io/powershellgallery/v/PSFloRecruit.svg)](https://www.powershellgallery.com/packages/PSFloRecruit)
+[![License](https://img.shields.io/github/license/JosephMcEvoy/PSFloRecruit.svg)](LICENSE)
+
 PowerShell module for the FloRecruit HRIS API.
 
 ## Features
@@ -140,14 +144,52 @@ Connect-FloRecruit -OrganizationName "test" -Email "wrong@email.com" -Password $
 - FloRecruit admin account credentials
 - HRIS API feature enabled (contact FloRecruit support)
 
-## Testing
+## Development and Testing
 
-Run the Pester test suite:
+### Running Tests Locally
+
+Use the build script for comprehensive testing:
+
+```powershell
+# Run all tests
+.\build.ps1 -Task Test
+
+# Run all tests with code coverage
+.\build.ps1 -Task Test -CodeCoverage
+
+# Run PSScriptAnalyzer
+.\build.ps1 -Task Analyze
+
+# Validate module manifest
+.\build.ps1 -Task Validate
+
+# Run all checks (validate, analyze, test)
+.\build.ps1 -Task All
+
+# Clean build artifacts
+.\build.ps1 -Task Clean
+```
+
+Or run Pester directly:
 
 ```powershell
 Install-Module -Name Pester -Force -MinimumVersion 5.0.0
 Invoke-Pester -Path ./PSFloRecruit/Tests
 ```
+
+### CI/CD Pipeline
+
+The module uses GitHub Actions for continuous integration:
+
+- **Validation**: Module manifest validation and PSScriptAnalyzer checks
+- **Cross-Platform Tests**: Automated Pester tests on Windows, Linux, and macOS
+- **Code Coverage**: Coverage reports generated for all platforms
+- **Test Summary**: Aggregated test results in workflow summary
+
+Tests run automatically on:
+- Pull requests to `main`, `master`, or `dev` branches
+- Pushes to `main`, `master`, or `dev` branches
+- Manual workflow dispatch
 
 ## Security
 
