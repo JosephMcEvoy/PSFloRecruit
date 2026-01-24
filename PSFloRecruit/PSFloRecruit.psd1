@@ -1,6 +1,6 @@
 @{
     RootModule = 'PSFloRecruit.psm1'
-    ModuleVersion = '0.1.0'
+    ModuleVersion = '0.1.1'
     GUID = '2b7f535c-8edc-4d01-a0b6-3bea5fe33adb'
     Author = 'Joe Manna'
     CompanyName = 'Unknown'
@@ -35,7 +35,7 @@
             Tags = @('FloRecruit', 'HRIS', 'HR', 'API', 'REST', 'Recruiting', 'ATS')
             LicenseUri = 'https://github.com/yourusername/psflorecruit/blob/main/LICENSE'
             ProjectUri = 'https://github.com/yourusername/psflorecruit'
-            ReleaseNotes = 'Initial release with job application support'
+            ReleaseNotes = 'v0.1.1 - Documentation and CI/CD improvements: Added comprehensive module help documentation, enhanced Pester testing, updated GitHub Actions dependencies'
         }
     }
 }
